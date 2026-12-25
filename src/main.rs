@@ -1,5 +1,4 @@
 #![windows_subsystem = "windows"]
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use zorduzd::app::App;
@@ -8,38 +7,6 @@ use eframe::NativeOptions;
 use egui::{IconData, ViewportBuilder};
 use tokio::runtime::Builder;
 use zorduzd::worker::*;
-
-#[derive(serde::Deserialize, serde::Serialize)]
-struct Cfg {
-    ports: CfgPorts,
-    /// Raw NO aircraft name -> Moza target name. Any string is valid; no validation against known DCS names.
-    /// Intentionally has no code defaults: every entry must come from the user's config.
-    #[serde(default, skip_serializing)]
-    aircraft_mapping: HashMap<String, String>,
-}
-
-#[derive(serde::Deserialize, serde::Serialize)]
-struct CfgPorts {
-    moza: u16,
-    game: u16,
-}
-
-const AIRCRAFT_MAPPING_TEMPLATE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/assets/aircraft_mapping.cfg"
-));
-
-impl Cfg {
-    fn from_shared_state(state: &SharedState) -> Self {
-        Self {
-            ports: CfgPorts {
-                moza: state.moza_port.read(),
-                game: state.game_port.read(),
-            },
-            aircraft_mapping: HashMap::new(),
-        }
-    }
-}
 
 fn load_icon() -> IconData {
     use image::imageops::FilterType;
@@ -60,54 +27,31 @@ fn load_icon() -> IconData {
         height,
     }
 }
-fn load_cfg(shared_state: &SharedState) {
+fn load_settings(shared_state: &SharedState) {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()));
     let Some(dir) = exe_dir else { return };
-    let cfg_path = dir.join("zorduzd.cfg");
-    if !cfg_path.exists() {
-        let defaults = Cfg::from_shared_state(shared_state);
-        match toml::to_string_pretty(&defaults) {
-            Ok(mut contents) => {
-                contents.push_str(AIRCRAFT_MAPPING_TEMPLATE);
-                if let Err(e) = std::fs::write(&cfg_path, contents) {
-                    log::warn!("could not write default {}: {e}", cfg_path.display());
-                }
-            }
-            Err(e) => log::warn!("could not serialize default config: {e}"),
-        }
-        return;
+    let settings = zorduzd::settings::load(&dir);
+    if let Some(port) = settings.moza_port {
+        shared_state.moza_port.write(port);
     }
-    let contents = match std::fs::read_to_string(&cfg_path) {
-        Ok(c) => c,
-        Err(e) => {
-            log::warn!("could not read {}: {e}", cfg_path.display());
-            return;
-        }
-    };
-    let cfg: Cfg = match toml::from_str(&contents) {
-        Ok(c) => c,
-        Err(e) => {
-            log::error!("failed to parse {}: {e}", cfg_path.display());
-            return;
-        }
-    };
-    shared_state.moza_port.write(cfg.ports.moza);
-    shared_state.game_port.write(cfg.ports.game);
-
-    let mapping = cfg
-        .aircraft_mapping
-        .into_iter()
-        .map(|(no_name, target)| (no_name.to_lowercase(), target))
-        .collect();
-    shared_state.set_aircraft_mapping(mapping);
+    if let Some(port) = settings.game_port {
+        shared_state.game_port.write(port);
+    }
+    shared_state.set_aircraft_mapping(settings.aircraft_mapping);
+    for line in settings.info {
+        shared_state.logs.append_info(line);
+    }
+    for line in settings.problems {
+        shared_state.logs.append_error(line);
+    }
 }
 
 fn main() {
     let shared_state: Arc<SharedState> = Default::default();
     env_logger::init();
-    load_cfg(&shared_state);
+    load_settings(&shared_state);
     let runtime = Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -121,7 +65,7 @@ fn main() {
     let native_options = NativeOptions {
         viewport: ViewportBuilder::default()
             .with_min_inner_size([750.0, 850.0])
-            .with_title("zōrduzd")
+            .with_title(concat!("zorduzd-eran ", env!("CARGO_PKG_VERSION")))
             .with_taskbar(true)
             .with_icon(load_icon()),
         ..Default::default()

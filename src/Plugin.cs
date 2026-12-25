@@ -14,15 +14,16 @@ namespace ZorDuzd;
 
 public static class MyPluginInfo
 {
-    public const string PLUGIN_GUID = "zorduzd";
-    // Eran's build. Only the display name differs, so the BepInEx log shows "zorduzd-eran". The GUID stays
-    // "zorduzd" (same plugin and config file), and the version must stay numeric or BepInEx skips the plugin.
+    public const string PLUGIN_GUID = "eran100.zorduzd";
+    // The original mod this is a fork of. Both use the same TCP port, so BepInEx must not load both.
+    public const string ORIGINAL_GUID = "zorduzd";
     public const string PLUGIN_NAME = "zorduzd-eran";
-    public const string PLUGIN_VERSION = "0.4.5";
+    public const string PLUGIN_VERSION = "1.0.0";
 }
 
 [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
 [BepInProcess("NuclearOption.exe")]
+[BepInIncompatibility(MyPluginInfo.ORIGINAL_GUID)]
 public class Plugin : BaseUnityPlugin
 {
     internal static new ManualLogSource Logger;
@@ -679,8 +680,8 @@ public class Plugin : BaseUnityPlugin
         }
     }
 
-    // 0.4.5: send the aircraft's unique jsonKey if zorduzd.cfg has a line for it, otherwise aircraftName as
-    // before. The config is read again for each new aircraft; any problem with it means "use the name".
+    // Sends the aircraft's unique jsonKey if a config has a line for it, otherwise aircraftName. The configs
+    // are read again for each new aircraft; any problem with them means "use the name".
     private string TelemetryAircraftName(Aircraft aircraft)
     {
         if (ReferenceEquals(aircraft, identifiedAircraft))
@@ -693,19 +694,21 @@ public class Plugin : BaseUnityPlugin
         string chosen = name;
         try
         {
-            string config = AircraftKeyMap.FindConfig(Path.GetDirectoryName(Info.Location));
-            if (config == null)
+            string defaults = AircraftKeyMap.FindDefaults(Path.GetDirectoryName(Info.Location));
+            if (defaults == null)
             {
-                Logger.LogWarning("zorduzd.cfg not found next to DCS.exe, sending aircraft names");
+                Logger.LogWarning($"{AircraftKeyMap.DefaultsFile} not found in the mod folder");
             }
-            else
-            {
-                chosen = AircraftKeyMap.Choose(jsonKey, name, AircraftKeyMap.ParseKeys(File.ReadLines(config)));
-            }
+            chosen = AircraftKeyMap.Choose(
+                jsonKey,
+                name,
+                AircraftKeyMap.ReadKeys(Path.Combine(Paths.ConfigPath, AircraftKeyMap.UserFile)),
+                AircraftKeyMap.ReadKeys(defaults)
+            );
         }
         catch (Exception e)
         {
-            Logger.LogWarning($"Could not read zorduzd.cfg, sending the aircraft name: {e.Message}");
+            Logger.LogWarning($"Could not read the aircraft lists, sending the aircraft name: {e.Message}");
         }
         Logger.LogInfo($"Aircraft key \"{jsonKey}\", name \"{name}\": sending \"{chosen}\"");
         identifiedAircraft = aircraft;

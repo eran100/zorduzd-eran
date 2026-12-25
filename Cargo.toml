@@ -1,10 +1,10 @@
 [package]
-name = "zorduzd"
+name = "zorduzd-eran"
 description = "FFB support mod for Moza AB6 for Nuclear Option"
-version = "0.4.0"
+version = "1.0.0"
 edition = "2024"
 license-file = "LICENSE.md"
-repository = "https://github.com/mayyxeng/zorduzd"
+repository = "https://github.com/eran100/zorduzd-eran"
 
 [dependencies]
 eframe = "0.34.1"
@@ -17,8 +17,14 @@ log = "0.4"
 env_logger = "0.11"
 image = "0.25.10"
 
+[lib]
+name = "zorduzd"
+
 [build-dependencies]
 winresource = "0.1.31"
+
+[profile.release]
+strip = true
 
 [[bin]]
 name = "DCS"

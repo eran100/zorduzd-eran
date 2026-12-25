@@ -6,10 +6,13 @@ namespace ZorDuzd;
 
 // Chooses which identifier to send to DCS.exe as the aircraft name. aircraftName is not unique (the FS-85C
 // Bullshark mod reports "FS-12 Revoker"), jsonKey is: the game looks aircraft up by it. DCS.exe only knows the
-// left-hand sides in zorduzd.cfg, so the key is sent only if the config has a line for it.
+// left-hand sides in its two config files (see src/settings.rs), so the key is sent only if one has a line for it.
 // No Unity types here, so it can be tested without the game.
 public static class AircraftKeyMap
 {
+    public const string DefaultsFile = "aircraft_defaults.cfg"; // shipped, replaced by updates
+    public const string UserFile = "zorduzd-eran.cfg"; // in BepInEx/config, its lines win
+
     // Lowercased left-hand sides of [aircraft_mapping]. Reads the simple `"name" = "id"` lines the file uses.
     public static HashSet<string> ParseKeys(IEnumerable<string> lines)
     {
@@ -51,22 +54,34 @@ public static class AircraftKeyMap
         return keys;
     }
 
-    public static string Choose(string jsonKey, string aircraftName, HashSet<string> keys)
+    // A user's line wins, even one that uses the name while the shipped list has the key.
+    public static string Choose(string jsonKey, string aircraftName, HashSet<string> user, HashSet<string> defaults)
     {
-        bool mapped = !string.IsNullOrWhiteSpace(jsonKey) && keys.Contains(jsonKey.Trim().ToLowerInvariant());
-        return mapped ? jsonKey : aircraftName;
+        if (Has(user, jsonKey))
+        {
+            return jsonKey;
+        }
+        if (Has(user, aircraftName))
+        {
+            return aircraftName;
+        }
+        return Has(defaults, jsonKey) ? jsonKey : aircraftName;
     }
 
-    // DCS.exe reads the zorduzd.cfg next to itself, in "DCS World/bin" below the plugin folder.
-    public static string FindConfig(string pluginDir)
+    private static bool Has(HashSet<string> keys, string value)
     {
-        foreach (string file in Directory.GetFiles(pluginDir, "zorduzd.cfg", SearchOption.AllDirectories))
-        {
-            if (File.Exists(Path.Combine(Path.GetDirectoryName(file), "DCS.exe")))
-            {
-                return file;
-            }
-        }
-        return null;
+        return !string.IsNullOrWhiteSpace(value) && keys.Contains(value.Trim().ToLowerInvariant());
+    }
+
+    // No file means no lines: the user's file does not exist before DCS.exe first ran.
+    public static HashSet<string> ReadKeys(string path)
+    {
+        return path != null && File.Exists(path) ? ParseKeys(File.ReadLines(path)) : new HashSet<string>();
+    }
+
+    public static string FindDefaults(string pluginDir)
+    {
+        string[] files = Directory.GetFiles(pluginDir, DefaultsFile, SearchOption.AllDirectories);
+        return files.Length > 0 ? files[0] : null;
     }
 }

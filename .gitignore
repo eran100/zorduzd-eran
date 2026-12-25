@@ -4,8 +4,10 @@
 ext/
 
 
-# build output of eran-build
-eran-build/bin/
-eran-build/obj/
-eran-build/test/bin/
-eran-build/test/obj/
+# .NET build output
+obj/
+bin/
+
+# game files and MOZA presets are never committed
+*.dll
+*.preset
