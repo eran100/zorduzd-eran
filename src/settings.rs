@@ -77,7 +77,9 @@ pub fn load(exe_dir: &Path) -> Settings {
     let user_path = user_file_path(exe_dir);
     if !user_path.exists() {
         match create_user_file(&user_path) {
-            Ok(()) => settings.info.push(format!("created {}", user_path.display())),
+            Ok(()) => settings
+                .info
+                .push(format!("created {}", user_path.display())),
             Err(e) => settings
                 .problems
                 .push(format!("could not create {}: {e}", user_path.display())),
@@ -149,7 +151,10 @@ mod tests {
         let created = fs::read_to_string(&path).unwrap();
         let second = load(&bin);
         assert!(second.problems.is_empty(), "{:?}", second.problems);
-        assert_eq!((second.moza_port, second.game_port), (Some(3476), Some(3480)));
+        assert_eq!(
+            (second.moza_port, second.game_port),
+            (Some(3476), Some(3480))
+        );
         assert_eq!(second.aircraft_mapping.len(), 2);
         assert_eq!(fs::read_to_string(&path).unwrap(), created);
     }
