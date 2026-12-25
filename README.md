@@ -56,7 +56,7 @@ The mod folder below is `BepInEx\plugins\zorduzd-eran` in the game folder.
    administrator rights.
 2. **Start `DCS.exe`** from the mod folder's `DCS World\bin`. If its **setup DCS** button can be clicked, click it. It
    creates a `DCS` folder in `Saved Games`, which MOZA Cockpit needs.
-3. **Set up DCS in MOZA Cockpit:**
+3. **Set up DCS in MOZA Cockpit.** If you have the real DCS World and it already works there, change nothing. Otherwise:
    - Game Installation Path: the mod folder's `DCS World` folder
    - User Data Path: `Saved Games\DCS` in your user folder
    - Telemetry port: `3476`
@@ -100,8 +100,8 @@ Don't edit `aircraft_defaults.cfg` in the mod folder, because every update repla
 
 ## Problems
 
-- **No force feedback:** check that all three parts are online in `DCS.exe`, then that the DCS path in MOZA Cockpit points
-  to this mod and not to the original.
+- **No force feedback:** check that all three parts are online in `DCS.exe`, then the DCS settings
+  in MOZA Cockpit. The path must lead to an existing folder: this mod's `DCS World`, or the real DCS World.
 - **Wrong preset, or none:** look at the messages in the `DCS.exe` window. They say if your settings file has an error,
   such as the same aircraft twice.
 - **The plugin doesn't load:** search `BepInEx\LogOutput.log` for `zorduzd-eran`. If it says "incompatible", disable the
